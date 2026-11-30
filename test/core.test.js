@@ -61,6 +61,18 @@ test('PC games are validated and named', () => {
   assert.strictEqual(core.gameTitle(' نام ', '/g/a.exe'), 'نام');
 });
 
+test('findEmulator prefers the user file, then the bundled one', () => {
+  const res = tmp();
+  assert.strictEqual(shadps4.findEmulator('', res), '');
+  fs.mkdirSync(path.join(res, 'shadps4'));
+  const bundled = path.join(res, 'shadps4', 'shadPS4.exe');
+  fs.writeFileSync(bundled, '');
+  assert.strictEqual(shadps4.findEmulator(path.join(res, 'gone.exe'), res), bundled);
+  const own = path.join(res, 'own.exe');
+  fs.writeFileSync(own, '');
+  assert.strictEqual(shadps4.findEmulator(own, res), own);
+});
+
 test('launchArgs', () => {
   const game = { eboot: 'C:\\my games\\eboot.bin' };
   assert.deepStrictEqual(shadps4.launchArgs({ fullscreen: false, showFps: true }, game), ['-g', game.eboot, '-f', 'false', '--show-fps']);

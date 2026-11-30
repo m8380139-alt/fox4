@@ -20,6 +20,12 @@
       "src/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "vendor/shadps4",
+        "to": "shadps4"
+      }
+    ],
     "win": {
       "target": "portable"
     },

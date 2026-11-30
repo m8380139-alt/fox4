@@ -12,9 +12,31 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm test
+      - name: Download shadPS4
+        shell: pwsh
+        env:
+          SHAD_TAG: v.0.18.0
+          SHAD_ZIP: shadps4-win64-sdl-0.18.0.zip
+          SHAD_SHA256: ''
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = "https://github.com/shadps4-emu/shadPS4"
+          Invoke-WebRequest "$base/releases/download/$env:SHAD_TAG/$env:SHAD_ZIP" -OutFile shad.zip
+          $hash = (Get-FileHash shad.zip -Algorithm SHA256).Hash.ToLower()
+          Write-Host "::notice title=shadPS4 sha256::$hash"
+          if ($env:SHAD_SHA256 -and $hash -ne $env:SHAD_SHA256) { throw "shadPS4 checksum mismatch" }
+          Expand-Archive shad.zip -DestinationPath vendor/shadps4
+          if (-not (Test-Path vendor/shadps4/shadPS4.exe)) { Get-ChildItem vendor/shadps4 -Recurse; throw "shadPS4.exe not found" }
+          Invoke-WebRequest "https://raw.githubusercontent.com/shadps4-emu/shadPS4/$env:SHAD_TAG/LICENSE" -OutFile vendor/shadps4/LICENSE
+          @("shadPS4 $env:SHAD_TAG, Copyright shadPS4 Emulator Project, GPL-2.0-or-later.",
+            "Unmodified official build. Source code: $base/tree/$env:SHAD_TAG") | Set-Content vendor/shadps4/NOTICE.txt
+          Copy-Item vendor/shadps4/NOTICE.txt shadPS4-NOTICE.txt
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:
           name: Fox4-Windows
-          path: dist/Fox4.exe
+          path: |
+            dist/Fox4.exe
+            shadPS4-NOTICE.txt
+            LICENSE
           if-no-files-found: error

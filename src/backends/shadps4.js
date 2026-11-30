@@ -44,4 +44,11 @@ function launchArgs(config, game) {
   return args;
 }
 
-module.exports = { id: 'shadps4', name: 'shadPS4', console: 'PS4', parseSfo, readGame, launchArgs };
+// The file picked by the user wins; otherwise use the copy shipped inside Fox4. Returns '' if neither exists.
+function findEmulator(custom, resourcesDir) {
+  if (custom && fs.existsSync(custom)) return custom;
+  const bundled = path.join(resourcesDir, 'shadps4', 'shadPS4.exe');
+  return fs.existsSync(bundled) ? bundled : '';
+}
+
+module.exports = { id: 'shadps4', name: 'shadPS4', console: 'PS4', parseSfo, readGame, launchArgs, findEmulator };

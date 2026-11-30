@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('fox', {
   rescan: call('rescan'),
   toggle: call('toggle'),
   pickEmulator: call('pickEmulator'),
+  useBundled: call('useBundled'),
   addFolder: call('addFolder'),
   removeFolder: call('removeFolder'),
   launch: call('launch'),

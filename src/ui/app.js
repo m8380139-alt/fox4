@@ -97,7 +97,8 @@ function rows() {
   }
   if (panel === 'settings') {
     return [
-      { label: 'فایل شبیه‌ساز shadPS4', value: c.emulatorPath || 'انتخاب نشده', run: () => apply(window.fox.pickEmulator()) },
+      { label: 'فایل شبیه‌ساز shadPS4', value: { bundled: 'داخلی (همراه Fox4)', custom: c.emulatorPath, none: 'انتخاب نشده' }[state.emulator], run: () => apply(window.fox.pickEmulator()) },
+      ...(state.emulator === 'custom' ? [{ label: 'برگشت به شبیه‌ساز داخلی', value: '', run: () => apply(window.fox.useBundled()) }] : []),
       { label: 'افزودن بازی', value: '', run: () => openPanel('add') },
       ...state.games.filter((g) => g.pc).map((g) => ({ label: 'حذف بازی از لیست', value: g.title, run: () => apply(window.fox.removeGame(g.id)) })),
       ...c.gameFolders.map((f) => ({ label: 'حذف پوشه از لیست', value: f, run: () => apply(window.fox.removeFolder(f)) })),
@@ -115,9 +116,7 @@ function rows() {
     ];
   }
   return [
-    ['۱. shadPS4 را از صفحه‌ی رسمی آن در گیت‌هاب دانلود کن', ''],
-    ['۲. در تنظیمات، فایل اجرایی آن را انتخاب کن', ''],
-    ['۳. پوشه‌ی بازی‌هایی را که خودت داری اضافه کن', ''],
+    ['بازی PS4', 'کاشی + ← پوشه‌ی بازی‌هایی که خودت داری'],
     ['بازی کامپیوتر', 'کاشی + ← بازی کامپیوتر'],
     ['حرکت', 'کلیدهای جهت / دی‌پد'],
     ['تأیید', 'Enter / دکمه‌ی پایین دسته'],

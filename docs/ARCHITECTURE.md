@@ -17,4 +17,4 @@ A backend is a module that exports:
 | `readGame(dir)` | Returns `{ id, title, serial, eboot, icon }`, or `null` if `dir` is not a game |
 | `launchArgs(config, game)` | Array of command line arguments for the engine |
 
-Today only `shadps4.js` exists and it is wired in directly. A second engine (our own core, CHIP-8, or a PS5 experiment) needs a new file plus engine selection in `main.js`, `core.js` and the settings screen. That selection is not built yet.
+Today only `shadps4.js` exists and it is wired in directly. A second engine (a fork or a PS5 experiment) needs a new file plus engine selection in `main.js`, `core.js` and the settings screen. That selection is not built yet.

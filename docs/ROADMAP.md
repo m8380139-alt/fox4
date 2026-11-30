@@ -8,15 +8,13 @@
 - [ ] پروفایل بهینه‌سازی بر اساس سخت‌افزار (hardware profiles)
 - [ ] انگلیسی و زبان‌های دیگر (translations)
 
-## ۲. یادگیری شبیه‌سازی / Learning
-- [ ] یک شبیه‌ساز کوچک CHIP-8 به‌عنوان backend آزمایشی
-
-## ۳. هسته‌ی PS4 / PS4 core
-- [ ] مطالعه و ساخت shadPS4 از سورس
+## ۲. هسته‌ی PS4 / PS4 core
+- [x] قرار دادن shadPS4 داخل Fox4 (bundled engine)
+- [ ] ساختن shadPS4 از سورس در GitHub Actions
 - [ ] اولین رفع باگ و ارسال آن به پروژه‌ی اصلی (upstream)
 - [ ] در صورت نیاز، فورک اختصاصی (GPL، با ذکر نام سازندگان اصلی)
 
-## ۴. PS5 — هدف بلندمدت پژوهشی / long-term research
+## ۳. PS5 — هدف بلندمدت پژوهشی / long-term research
 این مرحله تضمینی ندارد و کار یک تیم متخصص در چند سال است.
 No promise or timeline. It needs experienced contributors.
 - [ ] جمع‌آوری مستندات عمومی و بررسی پروژه‌های متن‌باز موجود

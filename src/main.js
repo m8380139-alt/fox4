@@ -17,10 +17,13 @@ const configFile = () => path.join(app.getPath('userData'), 'config.json');
 const iconDir = () => path.join(app.getPath('userData'), 'icons');
 const href = (file) => (file && fs.existsSync(file) ? pathToFileURL(file).href : null);
 
+const emulator = () => backend.findEmulator(config.emulatorPath, process.resourcesPath);
+
 // The page never receives file system access: it only sends ids and setting names.
 function state() {
   return {
     config,
+    emulator: !emulator() ? 'none' : emulator() === config.emulatorPath ? 'custom' : 'bundled',
     games: [
       ...config.pcGames.map((g) => ({ id: g.id, title: g.title, serial: 'PC', pc: true, icon: href(g.icon) })),
       ...games.map((g) => ({ id: g.id, title: g.title, serial: g.serial, icon: href(g.icon) })),
@@ -54,6 +57,7 @@ ipcMain.handle('addFolder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'پوشه‌ی بازی‌ها را انتخاب کن', properties: ['openDirectory'] });
   return r.canceled ? state() : update({ gameFolders: [...config.gameFolders, r.filePaths[0]] });
 });
+ipcMain.handle('useBundled', () => update({ emulatorPath: '' }));
 ipcMain.handle('removeFolder', (_e, folder) => update({ gameFolders: config.gameFolders.filter((f) => f !== folder) }));
 ipcMain.handle('quit', () => app.quit());
 
@@ -116,8 +120,8 @@ ipcMain.handle('launch', (_e, id) => {
   if (!game) return { error: 'بازی پیدا نشد.' };
   if (running) return { error: 'یک بازی در حال اجراست.' };
   if (pc && !fs.existsSync(pc.exe)) return { error: 'فایل بازی پیدا نشد. شاید جابه‌جا یا حذف شده.' };
-  if (!pc && (!config.emulatorPath || !fs.existsSync(config.emulatorPath))) return { error: 'اول از تنظیمات، فایل shadPS4 را انتخاب کن.' };
-  const file = pc ? pc.exe : config.emulatorPath;
+  const file = pc ? pc.exe : emulator();
+  if (!file) return { error: 'اول از تنظیمات، فایل shadPS4 را انتخاب کن.' };
   const args = pc ? [] : backend.launchArgs(config, game);
   return new Promise((resolve) => {
     const fail = (err) => { running = null; resolve({ error: `اجرا نشد: ${err.message}` }); };
