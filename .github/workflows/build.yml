@@ -17,7 +17,7 @@ jobs:
         env:
           SHAD_TAG: v.0.18.0
           SHAD_ZIP: shadps4-win64-sdl-0.18.0.zip
-          SHAD_SHA256: ''
+          SHAD_SHA256: 'ea273c6a2b296d4cee2e3dc45414fa9077f5fb43679784d1c43eee97a484fcc8'
         run: |
           $ErrorActionPreference = 'Stop'
           $base = "https://github.com/shadps4-emu/shadPS4"
