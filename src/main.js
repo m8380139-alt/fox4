@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage } = require('electron');
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -11,13 +12,19 @@ let win;
 let config;
 let games = [];
 let running = null;
+let draft = null; // PC game being added: { exe, icon (data URL or null) }
 const configFile = () => path.join(app.getPath('userData'), 'config.json');
+const iconDir = () => path.join(app.getPath('userData'), 'icons');
+const href = (file) => (file && fs.existsSync(file) ? pathToFileURL(file).href : null);
 
 // The page never receives file system access: it only sends ids and setting names.
 function state() {
   return {
     config,
-    games: games.map((g) => ({ id: g.id, title: g.title, serial: g.serial, icon: g.icon ? pathToFileURL(g.icon).href : null })),
+    games: [
+      ...config.pcGames.map((g) => ({ id: g.id, title: g.title, serial: 'PC', pc: true, icon: href(g.icon) })),
+      ...games.map((g) => ({ id: g.id, title: g.title, serial: g.serial, icon: href(g.icon) })),
+    ],
     running: Boolean(running),
   };
 }
@@ -50,19 +57,78 @@ ipcMain.handle('addFolder', async () => {
 ipcMain.handle('removeFolder', (_e, folder) => update({ gameFolders: config.gameFolders.filter((f) => f !== folder) }));
 ipcMain.handle('quit', () => app.quit());
 
+const draftView = () => draft && { exe: draft.exe, title: core.gameTitle('', draft.exe), icon: draft.icon };
+
+ipcMain.handle('pickGameExe', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'فایل اجرایی بازی را انتخاب کن',
+    properties: ['openFile'],
+    filters: process.platform === 'win32' ? [{ name: 'بازی', extensions: ['exe'] }] : [],
+  });
+  if (r.canceled) return null;
+  const exe = r.filePaths[0];
+  let icon = null;
+  try { icon = (await app.getFileIcon(exe, { size: 'large' })).toDataURL(); } catch { /* no icon */ }
+  draft = { exe, icon };
+  return draftView();
+});
+ipcMain.handle('pickGameIcon', async () => {
+  if (!draft) return null;
+  const r = await dialog.showOpenDialog(win, {
+    title: 'عکس آیکون بازی را انتخاب کن',
+    properties: ['openFile'],
+    filters: [{ name: 'عکس', extensions: ['png', 'jpg', 'jpeg'] }],
+  });
+  if (!r.canceled) {
+    const image = nativeImage.createFromPath(r.filePaths[0]);
+    if (!image.isEmpty()) {
+      const small = image.getSize().width > 512 ? image.resize({ width: 512 }) : image;
+      draft.icon = small.toDataURL();
+    }
+  }
+  return draftView();
+});
+// The picture is copied into the app folder, so moving the original does not break it.
+ipcMain.handle('saveGame', (_e, title) => {
+  if (!draft) return state();
+  const id = `pc-${crypto.randomUUID()}`;
+  let icon = null;
+  if (draft.icon) {
+    icon = path.join(iconDir(), `${id}.png`);
+    fs.mkdirSync(iconDir(), { recursive: true });
+    fs.writeFileSync(icon, nativeImage.createFromDataURL(draft.icon).toPNG());
+  }
+  const game = { id, title: core.gameTitle(title, draft.exe), exe: draft.exe, icon };
+  draft = null;
+  return update({ pcGames: [...config.pcGames, game] });
+});
+// Removes the entry and our copy of the icon; the game itself is never touched.
+ipcMain.handle('removeGame', (_e, id) => {
+  const game = config.pcGames.find((g) => g.id === id);
+  if (!game) return state();
+  if (game.icon && path.dirname(game.icon) === iconDir()) fs.rmSync(game.icon, { force: true });
+  return update({ pcGames: config.pcGames.filter((g) => g.id !== id) });
+});
+
 ipcMain.handle('launch', (_e, id) => {
-  const game = games.find((g) => g.id === id);
+  const pc = config.pcGames.find((g) => g.id === id);
+  const game = pc || games.find((g) => g.id === id);
   if (!game) return { error: 'بازی پیدا نشد.' };
   if (running) return { error: 'یک بازی در حال اجراست.' };
-  if (!config.emulatorPath || !fs.existsSync(config.emulatorPath)) return { error: 'اول از تنظیمات، فایل shadPS4 را انتخاب کن.' };
+  if (pc && !fs.existsSync(pc.exe)) return { error: 'فایل بازی پیدا نشد. شاید جابه‌جا یا حذف شده.' };
+  if (!pc && (!config.emulatorPath || !fs.existsSync(config.emulatorPath))) return { error: 'اول از تنظیمات، فایل shadPS4 را انتخاب کن.' };
+  const file = pc ? pc.exe : config.emulatorPath;
+  const args = pc ? [] : backend.launchArgs(config, game);
   return new Promise((resolve) => {
-    const child = spawn(config.emulatorPath, backend.launchArgs(config, game), {
-      cwd: path.dirname(config.emulatorPath),
-      stdio: 'ignore',
-    });
+    const fail = (err) => { running = null; resolve({ error: `اجرا نشد: ${err.message}` }); };
+    let child;
+    try {
+      // detached: closing Fox4 must not close a PC game.
+      child = spawn(file, args, { cwd: path.dirname(file), stdio: 'ignore', detached: Boolean(pc) });
+    } catch (err) { return fail(err); }
     running = child;
     const done = () => { running = null; if (win && !win.isDestroyed()) { win.restore(); win.focus(); win.webContents.send('game-closed'); } };
-    child.once('error', (err) => { running = null; resolve({ error: `اجرا نشد: ${err.message}` }); });
+    child.once('error', fail);
     child.once('spawn', () => {
       if (config.highPriority) {
         try { os.setPriority(child.pid, os.constants.priority.PRIORITY_HIGH); } catch { /* not allowed on this system */ }

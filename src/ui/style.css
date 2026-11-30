@@ -60,5 +60,7 @@ nav button.sel { transform: scale(1.12); }
 #list li { display: flex; justify-content: space-between; gap: 2vw; padding: 2vh 1.5vw; font-size: 2.8vh; border-bottom: 1px solid #fff1; }
 #list li bdi { opacity: .65; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #list li.sel { background: #ffffff1c; box-shadow: 0 0 0 2px #5aa8ff; }
+#list input { font: inherit; color: inherit; background: #0006; border: 1px solid #fff4; border-radius: 6px; padding: .5vh 1vw; width: 30vw; outline: none; }
+#list li bdi img { height: 8vh; width: 8vh; object-fit: cover; vertical-align: middle; }
 footer { padding: 3vh 5vw; opacity: .55; font-size: 2.2vh; }
 #toast { position: fixed; bottom: 10vh; left: 50%; transform: translateX(-50%); background: #000c; padding: 2vh 3vw; border-radius: 8px; font-size: 2.6vh; }

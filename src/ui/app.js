@@ -12,6 +12,7 @@ let focus = 'boot'; // boot | home | top | panel
 let panel = '';
 const pos = { home: 0, top: 0, panel: 0 };
 let busy = false;
+let draft = null; // PC game being added
 
 // All sounds are synthesized here (original to Fox4), so no audio files are needed.
 let audio, ambient;
@@ -68,7 +69,7 @@ function toast(text) {
 function tiles() {
   return [
     ...state.games.map((g) => ({ ...g, sub: g.serial || 'برای اجرا تأیید را بزن', run: () => launch(g.id) })),
-    { title: 'افزودن پوشه‌ی بازی', sub: 'پوشه‌ای که بازی‌هایت داخل آن است', glyph: '+', run: () => apply(window.fox.addFolder()) },
+    { title: 'افزودن بازی', sub: 'بازی کامپیوتر یا پوشه‌ی بازی PS4', glyph: '+', run: () => openPanel('add') },
   ];
 }
 
@@ -76,10 +77,29 @@ function rows() {
   const c = state.config;
   const onOff = (v) => (v ? 'روشن' : 'خاموش');
   const toggle = (label, key) => ({ label, value: onOff(c[key]), run: () => apply(window.fox.toggle(key)) });
+  if (panel === 'add') {
+    return [
+      { label: 'بازی کامپیوتر', value: 'فایل exe', run: pickGame },
+      { label: 'پوشه‌ی بازی‌های PS4', value: 'اجرا با shadPS4', run: () => apply(window.fox.addFolder()) },
+    ];
+  }
+  if (panel === 'newGame') {
+    return [
+      { label: 'نام بازی', input: true, run: () => {} },
+      { label: 'عکس آیکون', value: 'انتخاب عکس', image: draft.icon, run: async () => { await ask(async () => { draft = { ...(await window.fox.pickGameIcon()), title: draft.title }; }); } },
+      { label: 'ذخیره', value: '', run: async () => {
+        await apply(window.fox.saveGame(draft.title));
+        pos.home = state.games.filter((g) => g.pc).length - 1; // the new game
+        draft = null; setFocus('home');
+      } },
+      { label: 'انصراف', value: '', run: () => { draft = null; setFocus('home'); } },
+    ];
+  }
   if (panel === 'settings') {
     return [
       { label: 'فایل شبیه‌ساز shadPS4', value: c.emulatorPath || 'انتخاب نشده', run: () => apply(window.fox.pickEmulator()) },
-      { label: 'افزودن پوشه‌ی بازی', value: '', run: () => apply(window.fox.addFolder()) },
+      { label: 'افزودن بازی', value: '', run: () => openPanel('add') },
+      ...state.games.filter((g) => g.pc).map((g) => ({ label: 'حذف بازی از لیست', value: g.title, run: () => apply(window.fox.removeGame(g.id)) })),
       ...c.gameFolders.map((f) => ({ label: 'حذف پوشه از لیست', value: f, run: () => apply(window.fox.removeFolder(f)) })),
       { label: 'جست‌وجوی دوباره‌ی بازی‌ها', value: `${state.games.length} بازی`, run: () => apply(window.fox.rescan()) },
       toggle('اجرای تمام‌صفحه', 'fullscreen'),
@@ -98,6 +118,7 @@ function rows() {
     ['۱. shadPS4 را از صفحه‌ی رسمی آن در گیت‌هاب دانلود کن', ''],
     ['۲. در تنظیمات، فایل اجرایی آن را انتخاب کن', ''],
     ['۳. پوشه‌ی بازی‌هایی را که خودت داری اضافه کن', ''],
+    ['بازی کامپیوتر', 'کاشی + ← بازی کامپیوتر'],
     ['حرکت', 'کلیدهای جهت / دی‌پد'],
     ['تأیید', 'Enter / دکمه‌ی پایین دسته'],
     ['برگشت', 'Esc / دکمه‌ی راست دسته'],
@@ -154,18 +175,37 @@ function render() {
   if (focus === 'panel') {
     const list = rows();
     pos.panel = Math.min(pos.panel, list.length - 1);
-    $('panelTitle').textContent = { settings: 'تنظیمات', help: 'راهنما', power: 'خاموش' }[panel];
+    $('panelTitle').textContent = { add: 'افزودن بازی', newGame: 'بازی جدید', settings: 'تنظیمات', help: 'راهنما', power: 'خاموش' }[panel];
     $('list').replaceChildren(...list.map((row, i) => {
       const li = document.createElement('li');
       li.className = i === pos.panel ? 'sel' : '';
       const name = document.createElement('span'), value = document.createElement('bdi');
       name.textContent = row.label;
-      value.textContent = row.value;
+      value.textContent = row.value ?? '';
+      if (row.input) {
+        const field = document.createElement('input');
+        field.value = draft.title;
+        field.maxLength = 80;
+        field.dir = 'auto';
+        field.oninput = () => (draft.title = field.value);
+        value.append(field);
+      }
+      if (row.image) {
+        const img = document.createElement('img');
+        img.src = row.image;
+        img.alt = '';
+        value.append(' ', img);
+      }
       li.append(name, value);
-      li.onclick = () => { pos.panel = i; accept(); };
+      li.onclick = (e) => { pos.panel = i; if (e.target.tagName !== 'INPUT') accept(); };
       return li;
     }));
     $('list').children[pos.panel].scrollIntoView({ block: 'nearest' });
+    if (list[pos.panel].input) {
+      const field = $('list').children[pos.panel].querySelector('input');
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
   }
   $('hint').textContent = focus === 'panel' ? 'Enter: انتخاب   •   Esc: برگشت' : 'Enter: انتخاب   •   ↑: منوی بالا';
 }
@@ -179,6 +219,20 @@ async function apply(promise) {
   try { state = await promise; } finally { busy = false; }
   applySound();
   render();
+}
+
+// Waits for a system dialog while ignoring other input.
+async function ask(job) {
+  busy = true;
+  try { await job(); } finally { busy = false; }
+  render();
+}
+
+async function pickGame() {
+  await ask(async () => {
+    const picked = await window.fox.pickGameExe();
+    if (picked) { draft = picked; openPanel('newGame'); }
+  });
 }
 
 async function launch(id) {
@@ -195,6 +249,7 @@ function accept() {
   play('accept');
   if (focus === 'home') tiles()[pos.home].run();
   else if (focus === 'top') TOP[pos.top].run();
+  else if (rows()[pos.panel].input) pos.panel++; // confirm the name, go to the next row
   else rows()[pos.panel].run();
   render();
 }
@@ -226,6 +281,8 @@ const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown:
 addEventListener('keydown', (e) => {
   const action = KEYS[e.key];
   if (!action) return;
+  // While typing a name, these keys belong to the text field.
+  if (e.target.tagName === 'INPUT' && ['ArrowLeft', 'ArrowRight', ' ', 'Backspace'].includes(e.key)) return;
   e.preventDefault();
   if (e.repeat && (action === 'accept' || action === 'back')) return;
   input(action);

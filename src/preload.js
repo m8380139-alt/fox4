@@ -10,6 +10,10 @@ contextBridge.exposeInMainWorld('fox', {
   addFolder: call('addFolder'),
   removeFolder: call('removeFolder'),
   launch: call('launch'),
+  pickGameExe: call('pickGameExe'),
+  pickGameIcon: call('pickGameIcon'),
+  saveGame: call('saveGame'),
+  removeGame: call('removeGame'),
   quit: call('quit'),
   onGameClosed: (fn) => ipcRenderer.on('game-closed', () => fn()),
 });

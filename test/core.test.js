@@ -54,6 +54,13 @@ test('config is cleaned and survives a broken file', () => {
   assert.deepStrictEqual(core.loadConfig(file), { ...core.DEFAULTS, showFps: true, gameFolders: ['a'] });
 });
 
+test('PC games are validated and named', () => {
+  const good = { id: 'pc-1', title: 'G', exe: 'C:/g/g.exe', icon: null };
+  assert.deepStrictEqual(core.cleanConfig({ pcGames: [good, { id: 'x' }, null, 5] }).pcGames, [good]);
+  assert.strictEqual(core.gameTitle('  ', '/games/My Game.exe'), 'My Game');
+  assert.strictEqual(core.gameTitle(' نام ', '/g/a.exe'), 'نام');
+});
+
 test('launchArgs', () => {
   const game = { eboot: 'C:\\my games\\eboot.bin' };
   assert.deepStrictEqual(shadps4.launchArgs({ fullscreen: false, showFps: true }, game), ['-g', game.eboot, '-f', 'false', '--show-fps']);
