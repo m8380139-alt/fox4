@@ -13,19 +13,48 @@ let panel = '';
 const pos = { home: 0, top: 0, panel: 0 };
 let busy = false;
 
-// Short synthesized tones, so no audio files are needed.
-let audio;
-function beep(freq = 520, length = 0.06) {
-  if (!state.config.sound) return;
-  audio ??= new AudioContext();
+// All sounds are synthesized here (original to Fox4), so no audio files are needed.
+let audio, ambient;
+function tone(freq, { at = 0, length = 0.2, volume = 0.05, attack = 0.008, out = audio.destination } = {}) {
+  const start = audio.currentTime + at;
   const osc = audio.createOscillator(), gain = audio.createGain();
   osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.05, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + length);
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(audio.currentTime + length);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  osc.connect(gain).connect(out);
+  osc.start(start);
+  osc.stop(start + length);
 }
+
+const SOUNDS = {
+  move: () => tone(880, { length: 0.09, volume: 0.035 }),
+  accept: () => { tone(660, { length: 0.25 }); tone(990, { at: 0.06, length: 0.35 }); },
+  back: () => { tone(620, { length: 0.18 }); tone(415, { at: 0.06, length: 0.25 }); },
+  boot: () => [196, 294, 392, 587, 784].forEach((f, i) => tone(f, { at: i * 0.18, length: 2.6, attack: 0.25, volume: 0.04 })),
+};
+
+function play(name) {
+  if (!state.config.sound) return;
+  audio ??= new AudioContext();
+  SOUNDS[name]();
+}
+
+// Quiet background chords; silent when sound is off or a game is in front.
+function ambientStep() {
+  if (!state.config.sound || focus === 'boot' || !document.hasFocus()) return;
+  audio ??= new AudioContext();
+  ambient = (ambient ?? -1) + 1;
+  const chord = [[130.8, 196, 329.6], [110, 164.8, 261.6], [87.3, 174.6, 220], [98, 146.8, 246.9]][ambient % 4];
+  chord.forEach((f) => tone(f, { length: 7.5, attack: 2.5, volume: 0.012 }));
+}
+
+function applySound() {
+  if (!audio) return;
+  if (state.config.sound && document.hasFocus()) audio.resume(); else audio.suspend();
+}
+addEventListener('blur', applySound);
+addEventListener('focus', applySound);
 
 let toastTimer;
 function toast(text) {
@@ -91,9 +120,14 @@ function render() {
   $('home').hidden = focus === 'panel';
   $('panel').hidden = focus !== 'panel';
   $('home').classList.toggle('menu', focus === 'top');
-  $('tiles').replaceChildren(...items.map((item, i) => {
+  // Rebuild tiles only when the list changes, so selection changes can animate.
+  const key = JSON.stringify(items.map((item) => [item.title, item.icon]));
+  if ($('tiles').dataset.key !== key) {
+    $('tiles').dataset.key = key;
+    $('tiles').replaceChildren(...items.map((item, i) => {
     const el = document.createElement('div');
-    el.className = i === pos.home ? 'tile sel' : 'tile';
+    el.className = 'tile';
+    el.style.animationDelay = `${Math.min(i, 10) * 70}ms`;
     if (item.icon) {
       const img = document.createElement('img');
       img.src = item.icon;
@@ -106,9 +140,14 @@ function render() {
       if (again) accept(); else render();
     };
     return el;
-  }));
+    }));
+  }
+  [...$('tiles').children].forEach((el, i) => el.classList.toggle('sel', i === pos.home));
   const vh = window.innerHeight / 100;
   $('tiles').style.transform = `translateX(${-pos.home * (18 * vh + window.innerWidth * 0.006)}px)`;
+  if ($('title').textContent !== items[pos.home].title) {
+    for (const el of [$('title'), $('sub')]) { el.classList.remove('slide'); void el.offsetWidth; el.classList.add('slide'); }
+  }
   $('title').textContent = items[pos.home].title;
   $('sub').textContent = items[pos.home].sub;
 
@@ -138,6 +177,7 @@ function back() { setFocus(focus === 'panel' ? 'top' : 'home'); }
 async function apply(promise) {
   busy = true;
   try { state = await promise; } finally { busy = false; }
+  applySound();
   render();
 }
 
@@ -152,7 +192,7 @@ async function launch(id) {
 
 function accept() {
   if (busy) return;
-  beep(780, 0.09);
+  play('accept');
   if (focus === 'home') tiles()[pos.home].run();
   else if (focus === 'top') TOP[pos.top].run();
   else rows()[pos.panel].run();
@@ -163,14 +203,14 @@ function input(action) {
   if (focus === 'boot') return endBoot();
   if (busy) return;
   if (action === 'accept') return accept();
-  if (action === 'back') { beep(320); return back(); }
+  if (action === 'back') { play('back'); return back(); }
   const horizontal = action === 'left' || action === 'right';
   const step = action === 'left' || action === 'up' ? -1 : 1;
   const move = (count) => { pos[focus] = Math.max(0, Math.min(count - 1, pos[focus] + step)); };
   if (focus === 'panel') { if (horizontal) return; move(rows().length); }
   else if (horizontal) move(focus === 'home' ? tiles().length : TOP.length);
   else focus = action === 'up' ? 'top' : 'home';
-  beep();
+  play('move');
   render();
 }
 
@@ -179,6 +219,7 @@ function endBoot() {
   $('boot').hidden = true;
   $('app').hidden = false;
   setFocus('home');
+  ambientStep();
 }
 
 const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'accept', ' ': 'accept', Escape: 'back', Backspace: 'back' };
@@ -223,5 +264,13 @@ window.fox.state().then((s) => {
   setInterval(tick, 10000);
   requestAnimationFrame(poll);
   setTimeout(endBoot, 3500);
+  play('boot');
+  setInterval(ambientStep, 6000);
+  for (let i = 0; i < 28; i++) {
+    const dot = document.createElement('i'), size = 2 + Math.random() * 4;
+    Object.assign(dot.style, { left: `${Math.random() * 100}%`, width: `${size}px`, height: `${size}px`,
+      animationDuration: `${12 + Math.random() * 18}s`, animationDelay: `${-Math.random() * 30}s` });
+    $('sparks').append(dot);
+  }
   $('boot').onclick = endBoot;
 });
