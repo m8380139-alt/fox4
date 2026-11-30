@@ -1,0 +1,31 @@
+{
+  "name": "fox4",
+  "productName": "Fox4",
+  "version": "0.1.0",
+  "description": "Console-style game launcher for PC, powered by shadPS4",
+  "author": "m8380139-alt",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "ir.mrfox.fox4",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Fox4.exe"
+    }
+  },
+  "license": "GPL-2.0-or-later"
+}

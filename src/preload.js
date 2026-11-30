@@ -1,0 +1,15 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const call = (name) => (arg) => ipcRenderer.invoke(name, arg);
+
+contextBridge.exposeInMainWorld('fox', {
+  state: call('state'),
+  rescan: call('rescan'),
+  toggle: call('toggle'),
+  pickEmulator: call('pickEmulator'),
+  addFolder: call('addFolder'),
+  removeFolder: call('removeFolder'),
+  launch: call('launch'),
+  quit: call('quit'),
+  onGameClosed: (fn) => ipcRenderer.on('game-closed', () => fn()),
+});

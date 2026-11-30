@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file:; style-src 'self'; script-src 'self'">
+<title>Fox4</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="waves"><i></i><i></i><i></i></div>
+<div class="sparks" id="sparks"></div>
+
+<section id="boot">
+  <div class="logo">FOX<b>4</b></div>
+  <div class="bar"><span></span></div>
+  <p dir="rtl">برای رد کردن، یک دکمه بزن</p>
+</section>
+
+<main id="app" hidden>
+  <header>
+    <nav id="top"></nav>
+    <div class="status"><span id="pad" hidden>🎮</span><time id="clock"></time></div>
+  </header>
+  <div id="home">
+    <div id="tiles"></div>
+    <h1 id="title" dir="auto"></h1>
+    <p id="sub" dir="auto"></p>
+  </div>
+  <div id="panel" hidden dir="rtl">
+    <h2 id="panelTitle"></h2>
+    <ul id="list"></ul>
+  </div>
+  <footer id="hint" dir="rtl"></footer>
+</main>
+
+<div id="toast" dir="rtl" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
