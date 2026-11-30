@@ -1,0 +1,227 @@
+const $ = (id) => document.getElementById(id);
+
+const TOP = [
+  { label: 'کتابخانه', run: () => setFocus('home') },
+  { label: 'تنظیمات', run: () => openPanel('settings') },
+  { label: 'راهنما', run: () => openPanel('help') },
+  { label: 'خاموش', run: () => openPanel('power') },
+];
+
+let state = { config: {}, games: [] };
+let focus = 'boot'; // boot | home | top | panel
+let panel = '';
+const pos = { home: 0, top: 0, panel: 0 };
+let busy = false;
+
+// Short synthesized tones, so no audio files are needed.
+let audio;
+function beep(freq = 520, length = 0.06) {
+  if (!state.config.sound) return;
+  audio ??= new AudioContext();
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.05, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + length);
+  osc.connect(gain).connect(audio.destination);
+  osc.start();
+  osc.stop(audio.currentTime + length);
+}
+
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 3500);
+}
+
+// Home tiles: all games plus one tile for adding a folder.
+function tiles() {
+  return [
+    ...state.games.map((g) => ({ ...g, sub: g.serial || 'برای اجرا تأیید را بزن', run: () => launch(g.id) })),
+    { title: 'افزودن پوشه‌ی بازی', sub: 'پوشه‌ای که بازی‌هایت داخل آن است', glyph: '+', run: () => apply(window.fox.addFolder()) },
+  ];
+}
+
+function rows() {
+  const c = state.config;
+  const onOff = (v) => (v ? 'روشن' : 'خاموش');
+  const toggle = (label, key) => ({ label, value: onOff(c[key]), run: () => apply(window.fox.toggle(key)) });
+  if (panel === 'settings') {
+    return [
+      { label: 'فایل شبیه‌ساز shadPS4', value: c.emulatorPath || 'انتخاب نشده', run: () => apply(window.fox.pickEmulator()) },
+      { label: 'افزودن پوشه‌ی بازی', value: '', run: () => apply(window.fox.addFolder()) },
+      ...c.gameFolders.map((f) => ({ label: 'حذف پوشه از لیست', value: f, run: () => apply(window.fox.removeFolder(f)) })),
+      { label: 'جست‌وجوی دوباره‌ی بازی‌ها', value: `${state.games.length} بازی`, run: () => apply(window.fox.rescan()) },
+      toggle('اجرای تمام‌صفحه', 'fullscreen'),
+      toggle('نمایش FPS', 'showFps'),
+      toggle('اولویت بالای پردازنده برای بازی', 'highPriority'),
+      toggle('صدای منو', 'sound'),
+    ];
+  }
+  if (panel === 'power') {
+    return [
+      { label: 'بستن Fox4', value: '', run: () => window.fox.quit() },
+      { label: 'برگشت', value: '', run: back },
+    ];
+  }
+  return [
+    ['۱. shadPS4 را از صفحه‌ی رسمی آن در گیت‌هاب دانلود کن', ''],
+    ['۲. در تنظیمات، فایل اجرایی آن را انتخاب کن', ''],
+    ['۳. پوشه‌ی بازی‌هایی را که خودت داری اضافه کن', ''],
+    ['حرکت', 'کلیدهای جهت / دی‌پد'],
+    ['تأیید', 'Enter / دکمه‌ی پایین دسته'],
+    ['برگشت', 'Esc / دکمه‌ی راست دسته'],
+    ['قدرت اجرا', 'shadPS4 (متن‌باز)'],
+  ].map(([label, value]) => ({ label, value, run: () => {} }));
+}
+
+function render() {
+  const items = tiles();
+  pos.home = Math.min(pos.home, items.length - 1);
+
+  $('top').replaceChildren(...TOP.map((t, i) => {
+    const b = document.createElement('button');
+    b.textContent = t.label;
+    b.className = focus === 'top' && pos.top === i ? 'sel' : '';
+    b.onclick = () => { pos.top = i; focus = 'top'; accept(); };
+    return b;
+  }));
+
+  $('home').hidden = focus === 'panel';
+  $('panel').hidden = focus !== 'panel';
+  $('home').classList.toggle('menu', focus === 'top');
+  $('tiles').replaceChildren(...items.map((item, i) => {
+    const el = document.createElement('div');
+    el.className = i === pos.home ? 'tile sel' : 'tile';
+    if (item.icon) {
+      const img = document.createElement('img');
+      img.src = item.icon;
+      img.alt = '';
+      el.append(img);
+    } else el.textContent = item.glyph || [...item.title][0];
+    el.onclick = () => {
+      const again = focus === 'home' && pos.home === i;
+      pos.home = i; focus = 'home';
+      if (again) accept(); else render();
+    };
+    return el;
+  }));
+  const vh = window.innerHeight / 100;
+  $('tiles').style.transform = `translateX(${-pos.home * (18 * vh + window.innerWidth * 0.006)}px)`;
+  $('title').textContent = items[pos.home].title;
+  $('sub').textContent = items[pos.home].sub;
+
+  if (focus === 'panel') {
+    const list = rows();
+    pos.panel = Math.min(pos.panel, list.length - 1);
+    $('panelTitle').textContent = { settings: 'تنظیمات', help: 'راهنما', power: 'خاموش' }[panel];
+    $('list').replaceChildren(...list.map((row, i) => {
+      const li = document.createElement('li');
+      li.className = i === pos.panel ? 'sel' : '';
+      const name = document.createElement('span'), value = document.createElement('bdi');
+      name.textContent = row.label;
+      value.textContent = row.value;
+      li.append(name, value);
+      li.onclick = () => { pos.panel = i; accept(); };
+      return li;
+    }));
+    $('list').children[pos.panel].scrollIntoView({ block: 'nearest' });
+  }
+  $('hint').textContent = focus === 'panel' ? 'Enter: انتخاب   •   Esc: برگشت' : 'Enter: انتخاب   •   ↑: منوی بالا';
+}
+
+function setFocus(next) { focus = next; render(); }
+function openPanel(name) { panel = name; pos.panel = 0; setFocus('panel'); }
+function back() { setFocus(focus === 'panel' ? 'top' : 'home'); }
+
+async function apply(promise) {
+  busy = true;
+  try { state = await promise; } finally { busy = false; }
+  render();
+}
+
+async function launch(id) {
+  busy = true;
+  toast('در حال اجرای بازی…');
+  try {
+    const result = await window.fox.launch(id);
+    if (result.error) toast(result.error);
+  } finally { busy = false; }
+}
+
+function accept() {
+  if (busy) return;
+  beep(780, 0.09);
+  if (focus === 'home') tiles()[pos.home].run();
+  else if (focus === 'top') TOP[pos.top].run();
+  else rows()[pos.panel].run();
+  render();
+}
+
+function input(action) {
+  if (focus === 'boot') return endBoot();
+  if (busy) return;
+  if (action === 'accept') return accept();
+  if (action === 'back') { beep(320); return back(); }
+  const horizontal = action === 'left' || action === 'right';
+  const step = action === 'left' || action === 'up' ? -1 : 1;
+  const move = (count) => { pos[focus] = Math.max(0, Math.min(count - 1, pos[focus] + step)); };
+  if (focus === 'panel') { if (horizontal) return; move(rows().length); }
+  else if (horizontal) move(focus === 'home' ? tiles().length : TOP.length);
+  else focus = action === 'up' ? 'top' : 'home';
+  beep();
+  render();
+}
+
+function endBoot() {
+  if (focus !== 'boot') return;
+  $('boot').hidden = true;
+  $('app').hidden = false;
+  setFocus('home');
+}
+
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'accept', ' ': 'accept', Escape: 'back', Backspace: 'back' };
+addEventListener('keydown', (e) => {
+  const action = KEYS[e.key];
+  if (!action) return;
+  e.preventDefault();
+  if (e.repeat && (action === 'accept' || action === 'back')) return;
+  input(action);
+});
+addEventListener('resize', () => { if (focus !== 'boot') render(); });
+
+// Gamepad (standard mapping): act on press, repeat while a direction is held.
+const BUTTONS = { 0: 'accept', 1: 'back', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const held = {};
+function poll(now) {
+  const pad = [...navigator.getGamepads()].find(Boolean);
+  $('pad').hidden = !pad;
+  const down = new Set();
+  if (pad && document.hasFocus()) { // ignore the pad while a game is in front
+    for (const [i, action] of Object.entries(BUTTONS)) if (pad.buttons[i]?.pressed) down.add(action);
+    const [x, y] = pad.axes;
+    if (x < -0.6) down.add('left');
+    if (x > 0.6) down.add('right');
+    if (y < -0.6) down.add('up');
+    if (y > 0.6) down.add('down');
+  }
+  for (const action of Object.values(BUTTONS)) {
+    if (!down.has(action)) delete held[action];
+    else if (!(action in held)) { held[action] = now + 400; input(action); }
+    else if (now > held[action] && action !== 'accept' && action !== 'back') { held[action] = now + 130; input(action); }
+  }
+  requestAnimationFrame(poll);
+}
+
+function tick() { $('clock').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+
+window.fox.onGameClosed(() => apply(window.fox.state()));
+window.fox.state().then((s) => {
+  state = s;
+  tick();
+  setInterval(tick, 10000);
+  requestAnimationFrame(poll);
+  setTimeout(endBoot, 3500);
+  $('boot').onclick = endBoot;
+});
