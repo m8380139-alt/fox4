@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const core = require('./core');
+const backend = require('./backends/shadps4');
 
 let win;
 let config;
@@ -55,7 +56,7 @@ ipcMain.handle('launch', (_e, id) => {
   if (running) return { error: 'یک بازی در حال اجراست.' };
   if (!config.emulatorPath || !fs.existsSync(config.emulatorPath)) return { error: 'اول از تنظیمات، فایل shadPS4 را انتخاب کن.' };
   return new Promise((resolve) => {
-    const child = spawn(config.emulatorPath, core.launchArgs(config, game), {
+    const child = spawn(config.emulatorPath, backend.launchArgs(config, game), {
       cwd: path.dirname(config.emulatorPath),
       stdio: 'ignore',
     });

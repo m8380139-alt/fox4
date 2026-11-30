@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const core = require('../src/core');
+const shadps4 = require('../src/backends/shadps4');
 
 function makeSfo(entries) {
   const names = Object.keys(entries);
@@ -30,9 +31,9 @@ function makeSfo(entries) {
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fox4-'));
 
 test('parseSfo reads strings and rejects junk', () => {
-  assert.deepStrictEqual(core.parseSfo(makeSfo({ TITLE: 'بازی من', TITLE_ID: 'CUSA00001' })), { TITLE: 'بازی من', TITLE_ID: 'CUSA00001' });
-  assert.deepStrictEqual(core.parseSfo(Buffer.from('not an sfo file at all......')), {});
-  assert.doesNotThrow(() => core.parseSfo(makeSfo({ TITLE: 'x' }).subarray(0, 30)));
+  assert.deepStrictEqual(shadps4.parseSfo(makeSfo({ TITLE: 'بازی من', TITLE_ID: 'CUSA00001' })), { TITLE: 'بازی من', TITLE_ID: 'CUSA00001' });
+  assert.deepStrictEqual(shadps4.parseSfo(Buffer.from('not an sfo file at all......')), {});
+  assert.doesNotThrow(() => shadps4.parseSfo(makeSfo({ TITLE: 'x' }).subarray(0, 30)));
 });
 
 test('scanGames finds game folders and skips updates', () => {
@@ -55,5 +56,5 @@ test('config is cleaned and survives a broken file', () => {
 
 test('launchArgs', () => {
   const game = { eboot: 'C:\\my games\\eboot.bin' };
-  assert.deepStrictEqual(core.launchArgs({ fullscreen: false, showFps: true }, game), ['-g', game.eboot, '-f', 'false', '--show-fps']);
+  assert.deepStrictEqual(shadps4.launchArgs({ fullscreen: false, showFps: true }, game), ['-g', game.eboot, '-f', 'false', '--show-fps']);
 });

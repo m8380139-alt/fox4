@@ -16,8 +16,16 @@
   },
   "build": {
     "appId": "ir.mrfox.fox4",
-    "files": ["src/**/*", "package.json"],
-    "win": { "target": "portable" },
-    "portable": { "artifactName": "Fox4.exe" }
-  }
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Fox4.exe"
+    }
+  },
+  "license": "GPL-2.0-or-later"
 }
