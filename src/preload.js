@@ -15,6 +15,11 @@ contextBridge.exposeInMainWorld('fox', {
   pickGameIcon: call('pickGameIcon'),
   saveGame: call('saveGame'),
   removeGame: call('removeGame'),
+  changeIcon: call('changeIcon'),
+  desktopGames: call('desktopGames'),
+  addDesktop: call('addDesktop'),
+  addProfile: call('addProfile'),
+  removeProfile: call('removeProfile'),
   quit: call('quit'),
   onGameClosed: (fn) => ipcRenderer.on('game-closed', () => fn()),
 });

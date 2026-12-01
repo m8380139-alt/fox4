@@ -64,3 +64,48 @@ nav button.sel { transform: scale(1.12); }
 #list li bdi img { height: 8vh; width: 8vh; object-fit: cover; vertical-align: middle; }
 footer { padding: 3vh 5vw; opacity: .55; font-size: 2.2vh; }
 #toast { position: fixed; bottom: 10vh; left: 50%; transform: translateX(-50%); background: #000c; padding: 2vh 3vw; border-radius: 8px; font-size: 2.6vh; }
+
+/* Console look */
+#backdrop { position: fixed; inset: -6vh; z-index: -2; background-size: cover; background-position: center; filter: blur(5vh) saturate(1.3); opacity: 0; transition: opacity .8s; }
+#backdrop.on { opacity: .35; }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 20% 0%, #8a5cff33, transparent 55%), radial-gradient(ellipse at 100% 100%, #1e8bff40, transparent 55%); }
+nav button { display: flex; flex-direction: column; align-items: center; gap: .8vh; min-width: 11vh; border-radius: 2vh; }
+nav svg { width: 4vh; height: 4vh; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.status { align-items: center; }
+#me { display: flex; align-items: center; gap: .7vw; }
+#me i, .avatar { display: grid; place-items: center; border-radius: 50%; font-style: normal; background: linear-gradient(140deg, hsl(var(--hue, 260) 85% 65%), hsl(calc(var(--hue, 260) + 50) 75% 40%)); }
+#me i { width: 5vh; height: 5vh; }
+.when { display: flex; flex-direction: column; align-items: flex-end; }
+.when small { font-size: 1.7vh; opacity: .6; }
+.tile { border-radius: 2vh; overflow: hidden; border: 1px solid #ffffff26; }
+.tile img.small { width: 55%; height: 55%; object-fit: contain; }
+.tile.add { background: #ffffff12; border: 2px dashed #ffffff55; }
+#home:not(.menu) .tile.sel::after { border-radius: inherit; box-shadow: inset 0 0 5vh #8f6bffcc; }
+#home:not(.menu) .tile.sel { box-shadow: 0 0 0 3px #fff, 0 1vh 6vh #6f6bffaa; }
+#tiles { gap: .6vw; height: 38vh; }
+#title { font-size: 5.5vh; text-shadow: 0 .4vh 2vh #0008; }
+#sub { display: inline-block; margin: 1.5vh 5vw; padding: .6vh 1.4vw; border-radius: 99px; background: #ffffff1a; opacity: .85; }
+#panel { margin: 0 10vw; padding: 2vh 3vw; border-radius: 3vh; background: #0b0a2a66; border: 1px solid #ffffff1f; }
+#list li { border-radius: 1.4vh; align-items: center; }
+#list li > span { display: flex; align-items: center; gap: 1vw; }
+#list li > span img { width: 5vh; height: 5vh; object-fit: contain; }
+.screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5vh; animation: panel .5s; }
+.screen h2 { font-weight: 300; font-size: 5vh; }
+#people { display: flex; flex-wrap: wrap; justify-content: center; gap: 4vw; }
+.person { display: flex; flex-direction: column; align-items: center; gap: 2vh; font-size: 3vh; opacity: .65; transition: transform .25s, opacity .25s; }
+.person .avatar { width: 20vh; height: 20vh; font-size: 9vh; border: 3px solid transparent; }
+.person.sel { opacity: 1; transform: scale(1.14); }
+.person.sel .avatar { border-color: #fff; box-shadow: 0 0 5vh #8f6bff; }
+.person.new .avatar { background: #ffffff18; }
+#oskValue { min-width: 50vw; min-height: 8vh; padding: 1vh 2vw; font-size: 4vh; text-align: center; border-bottom: 2px solid #5aa8ff; }
+#keys { display: flex; flex-direction: column; align-items: center; gap: 1vh; }
+#keys div { display: flex; gap: .6vw; }
+#keys button { font: inherit; font-size: 2.8vh; color: inherit; min-width: 6.5vh; height: 6.5vh; padding: 0 1.2vh; border-radius: 1.2vh; border: 2px solid transparent; background: #ffffff17; transition: transform .15s; }
+#keys button.sel { background: #fff; color: #1b1a5c; transform: scale(1.15); }
+
+/* The window is in the background (a game is running): stop moving. */
+.paused *, .paused *::after { animation-play-state: paused !important; }
+/* Light mode for weaker computers */
+.lite .waves, .lite .sparks, .lite #backdrop, .lite body::after { display: none; }
+.lite *, .lite *::after { animation: none !important; transition: none !important; }
+.lite #boot .bar span { width: 100%; }

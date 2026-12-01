@@ -73,6 +73,26 @@ test('findEmulator prefers the user file, then the bundled one', () => {
   assert.strictEqual(shadps4.findEmulator(own, res), own);
 });
 
+test('desktopEntries keeps working programs and drops the rest', () => {
+  const dir = tmp(), games = tmp();
+  for (const f of ['game.exe', 'unins000.exe']) fs.writeFileSync(path.join(games, f), '');
+  for (const f of ['My Game.lnk', 'Copy.lnk', 'Remove.lnk', 'Gone.lnk', 'Doc.lnk', 'Broken.lnk', 'notes.txt', 'Direct.exe']) fs.writeFileSync(path.join(dir, f), '');
+  const targets = { 'My Game.lnk': 'game.exe', 'Copy.lnk': 'game.exe', 'Remove.lnk': 'unins000.exe', 'Gone.lnk': 'no.exe', 'Doc.lnk': 'a.pdf' };
+  const found = core.desktopEntries([dir, path.join(dir, 'missing')], (file) => {
+    const t = targets[path.basename(file)];
+    if (!t) throw new Error('bad link');
+    return { target: path.join(games, t), args: '', cwd: games };
+  });
+  assert.deepStrictEqual(found.map((e) => path.basename(e.exe)).sort(), ['Direct.exe', 'game.exe']);
+});
+
+test('profiles and shortcut fields are validated', () => {
+  const p = { id: 'a', name: 'محمد', hue: 200 };
+  assert.deepStrictEqual(core.cleanConfig({ profiles: [p, { id: 'b' }, null] }).profiles, [p]);
+  const g = { id: 'pc-1', title: 'G', exe: 'g.exe', icon: null, args: '-x', cwd: 'd' };
+  assert.deepStrictEqual(core.cleanConfig({ pcGames: [g] }).pcGames, [g]);
+});
+
 test('launchArgs', () => {
   const game = { eboot: 'C:\\my games\\eboot.bin' };
   assert.deepStrictEqual(shadps4.launchArgs({ fullscreen: false, showFps: true }, game), ['-g', game.eboot, '-f', 'false', '--show-fps']);

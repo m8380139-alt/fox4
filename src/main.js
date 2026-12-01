@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -42,7 +42,7 @@ function update(changes) {
 ipcMain.handle('state', () => state());
 ipcMain.handle('rescan', () => update({}));
 ipcMain.handle('toggle', (_e, key) => {
-  if (!['fullscreen', 'showFps', 'highPriority', 'sound'].includes(key)) return state();
+  if (!['fullscreen', 'showFps', 'highPriority', 'sound', 'lite'].includes(key)) return state();
   return update({ [key]: !config[key] });
 });
 ipcMain.handle('pickEmulator', async () => {
@@ -76,41 +76,92 @@ ipcMain.handle('pickGameExe', async () => {
   draft = { exe, icon };
   return draftView();
 });
-ipcMain.handle('pickGameIcon', async () => {
-  if (!draft) return null;
+// Returns the chosen picture as a data URL, or null.
+async function pickImage() {
   const r = await dialog.showOpenDialog(win, {
     title: 'عکس آیکون بازی را انتخاب کن',
     properties: ['openFile'],
     filters: [{ name: 'عکس', extensions: ['png', 'jpg', 'jpeg'] }],
   });
-  if (!r.canceled) {
-    const image = nativeImage.createFromPath(r.filePaths[0]);
-    if (!image.isEmpty()) {
-      const small = image.getSize().width > 512 ? image.resize({ width: 512 }) : image;
-      draft.icon = small.toDataURL();
-    }
-  }
+  if (r.canceled) return null;
+  const image = nativeImage.createFromPath(r.filePaths[0]);
+  if (image.isEmpty()) return null;
+  return (image.getSize().width > 512 ? image.resize({ width: 512 }) : image).toDataURL();
+}
+
+// The picture is copied into the app folder, so moving the original does not break it.
+function storeIcon(dataUrl) {
+  if (!dataUrl) return null;
+  const file = path.join(iconDir(), `${crypto.randomUUID()}.png`);
+  fs.mkdirSync(iconDir(), { recursive: true });
+  fs.writeFileSync(file, nativeImage.createFromDataURL(dataUrl).toPNG());
+  return file;
+}
+
+function deleteIcon(file) {
+  if (file && path.dirname(file) === iconDir()) fs.rmSync(file, { force: true });
+}
+
+function addPcGame(game, iconData) {
+  const entry = { id: `pc-${crypto.randomUUID()}`, ...game, icon: storeIcon(iconData) };
+  return update({ pcGames: [...config.pcGames, entry] });
+}
+
+ipcMain.handle('pickGameIcon', async () => {
+  if (!draft) return null;
+  draft.icon = (await pickImage()) || draft.icon;
   return draftView();
 });
-// The picture is copied into the app folder, so moving the original does not break it.
 ipcMain.handle('saveGame', (_e, title) => {
   if (!draft) return state();
-  const id = `pc-${crypto.randomUUID()}`;
-  let icon = null;
-  if (draft.icon) {
-    icon = path.join(iconDir(), `${id}.png`);
-    fs.mkdirSync(iconDir(), { recursive: true });
-    fs.writeFileSync(icon, nativeImage.createFromDataURL(draft.icon).toPNG());
-  }
-  const game = { id, title: core.gameTitle(title, draft.exe), exe: draft.exe, icon };
+  const { exe, icon } = draft;
   draft = null;
-  return update({ pcGames: [...config.pcGames, game] });
+  return addPcGame({ title: core.gameTitle(title, exe), exe }, icon);
 });
+ipcMain.handle('changeIcon', async (_e, id) => {
+  const game = config.pcGames.find((g) => g.id === id);
+  const data = game && (await pickImage());
+  if (!data) return state();
+  deleteIcon(game.icon);
+  const icon = storeIcon(data);
+  return update({ pcGames: config.pcGames.map((g) => (g.id === id ? { ...g, icon } : g)) });
+});
+
+const fileIcon = async (file) => {
+  try { return (await app.getFileIcon(file, { size: 'large' })).toDataURL(); } catch { return null; }
+};
+const sameGame = (a, b) => a.exe === b.exe && (a.args || '') === (b.args || '');
+let desktop = new Map(); // key -> entry; the page only sends the key back
+
+ipcMain.handle('desktopGames', async () => {
+  const dirs = [app.getPath('desktop')];
+  if (process.env.PUBLIC) dirs.push(path.join(process.env.PUBLIC, 'Desktop'));
+  const entries = core.desktopEntries(dirs, (file) => shell.readShortcutLink(file));
+  desktop = new Map(entries.map((e) => [e.key, e]));
+  return Promise.all(entries.map(async (e) => ({
+    key: e.key, title: e.title, icon: await fileIcon(e.exe), added: config.pcGames.some((g) => sameGame(g, e)),
+  })));
+});
+ipcMain.handle('addDesktop', async (_e, key) => {
+  const entry = desktop.get(key);
+  if (!entry || config.pcGames.some((g) => sameGame(g, entry))) return state();
+  const icon = await fileIcon(entry.exe);
+  return addPcGame({ title: core.gameTitle(entry.title, entry.exe), exe: entry.exe, args: entry.args, cwd: entry.cwd }, icon);
+});
+
+// Profiles are local names on this computer only; there is no password or online account.
+ipcMain.handle('addProfile', (_e, name) => {
+  const clean = typeof name === 'string' ? name.trim().slice(0, 24) : '';
+  if (!clean || config.profiles.length >= 6) return state();
+  const profile = { id: crypto.randomUUID(), name: clean, hue: (250 + config.profiles.length * 67) % 360 };
+  return update({ profiles: [...config.profiles, profile] });
+});
+ipcMain.handle('removeProfile', (_e, id) => update({ profiles: config.profiles.filter((p) => p.id !== id) }));
 // Removes the entry and our copy of the icon; the game itself is never touched.
 ipcMain.handle('removeGame', (_e, id) => {
   const game = config.pcGames.find((g) => g.id === id);
   if (!game) return state();
-  if (game.icon && path.dirname(game.icon) === iconDir()) fs.rmSync(game.icon, { force: true });
+  deleteIcon(game.icon);
   return update({ pcGames: config.pcGames.filter((g) => g.id !== id) });
 });
 
@@ -126,9 +177,13 @@ ipcMain.handle('launch', (_e, id) => {
   return new Promise((resolve) => {
     const fail = (err) => { running = null; resolve({ error: `اجرا نشد: ${err.message}` }); };
     let child;
+    const options = { cwd: path.dirname(file), stdio: 'ignore', detached: Boolean(pc) };
+    if (pc?.cwd && fs.existsSync(pc.cwd)) options.cwd = pc.cwd;
+    // A shortcut stores its arguments as one ready-made Windows command line, so pass it unchanged (no shell).
+    if (pc?.args) Object.assign(options, { windowsVerbatimArguments: true, argv0: `"${file}"` });
     try {
       // detached: closing Fox4 must not close a PC game.
-      child = spawn(file, args, { cwd: path.dirname(file), stdio: 'ignore', detached: Boolean(pc) });
+      child = spawn(file, pc?.args ? [pc.args] : args, options);
     } catch (err) { return fail(err); }
     running = child;
     const done = () => { running = null; if (win && !win.isDestroyed()) { win.restore(); win.focus(); win.webContents.send('game-closed'); } };

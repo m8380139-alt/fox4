@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="backdrop"></div>
 <div class="waves"><i></i><i></i><i></i></div>
 <div class="sparks" id="sparks"></div>
 
@@ -16,10 +17,23 @@
   <p dir="rtl">برای رد کردن، یک دکمه بزن</p>
 </section>
 
+<section id="profiles" class="screen" dir="rtl" hidden>
+  <h2>چه کسی بازی می‌کند؟</h2>
+  <div id="people"></div>
+  <footer>تأیید: Enter یا دکمه‌ی پایین دسته</footer>
+</section>
+
+<section id="osk" class="screen" hidden>
+  <h2 id="oskTitle" dir="rtl"></h2>
+  <output id="oskValue" dir="auto"></output>
+  <div id="keys"></div>
+  <footer dir="rtl">دکمه‌ی پایین: نوشتن   •   دکمه‌ی چپ: پاک کردن   •   Start: تأیید   •   دکمه‌ی راست: انصراف</footer>
+</section>
+
 <main id="app" hidden>
   <header>
     <nav id="top"></nav>
-    <div class="status"><span id="pad" hidden>🎮</span><time id="clock"></time></div>
+    <div class="status"><span id="pad" hidden>🎮</span><span id="me"><i></i><bdi></bdi></span><span class="when"><time id="clock"></time><small id="date"></small></span></div>
   </header>
   <div id="home">
     <div id="tiles"></div>
